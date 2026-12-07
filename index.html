@@ -72,6 +72,10 @@
   .bv { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
   .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .scroll { max-height: 360px; overflow: auto; padding-right: 4px; }
+  #foot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; text-align: left; }
+  #foot button { padding: 3px 9px; font-size: 12px; }
+  #status2 { margin-left: 8px; color: var(--muted); }
+  #status2.err { color: #d33; }
   .hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
   .hdr h2 { margin: 0; }
   .hdr select { width: auto; padding: 4px 8px; font-size: 12px; }
@@ -80,11 +84,11 @@
 <body>
 <div class="wrap">
   <h1>Filter dan Analisis Formasi CASN</h1>
-  <p class="sub">Alat bantu cek formasi CASN 2026. Atur filter instansi, lokasi, prodi, atau usia, lalu lihat hasil dan ringkasannya.</p>
+  <p class="sub">Muat file JSON hasil unduhan dari API, lalu filter dan lihat ringkasannya. Data diproses di browser saja.</p>
 
+  <input type="file" id="file" accept=".json,application/json" multiple hidden>
   <div class="card" id="drop">
-    <div><b>Muat data (khusus admin)</b></div>
-    <input type="file" id="file" accept=".json,application/json" multiple hidden>
+    <div><b>Pilih file JSON</b> atau seret ke sini (boleh lebih dari satu file, otomatis digabung)</div>
     <div id="status">Belum ada data.</div>
   </div>
 
@@ -216,6 +220,11 @@
         Provinsi tidak ada di data API: ia diturunkan dengan mencocokkan nama kabupaten/kota atau provinsi pada kolom lokasi_formasi. Hasilnya perkiraan, bukan data resmi.</div>
     </div>
   </div>
+
+  <div id="foot" hidden>
+    <button id="btnReload" type="button">Muat data / ganti file</button>
+    <span id="status2"></span>
+  </div>
 </div>
 
 <script>
@@ -285,6 +294,14 @@
   fileInput.addEventListener("change", () => loadFiles(fileInput.files));
   ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+  const foot = $("#foot");
+  $("#btnReload").addEventListener("click", () => fileInput.click());
+  foot.addEventListener("dragover", ev => ev.preventDefault());
+  foot.addEventListener("drop", ev => { ev.preventDefault(); loadFiles(ev.dataTransfer.files); });
+  function setStatus(text, err) {
+    status.textContent = text; status.className = err ? "err" : "";
+    $("#status2").textContent = text; $("#status2").className = err ? "err" : "";
+  }
   drop.addEventListener("drop", ev => loadFiles(ev.dataTransfer.files));
 
   function enrich(x) {
@@ -301,7 +318,6 @@
   }
 
   async function loadFiles(files) {
-    status.className = "";
     const map = new Map();
     const errs = [];
     let n = 0;
@@ -318,14 +334,14 @@
       }
     }
     if (!map.size) {
-      status.className = "err";
-      status.textContent = "Gagal memuat. " + errs.join("; ");
+      setStatus("Gagal memuat. " + errs.join("; "), true);
       return;
     }
     ALL = [...map.values()].map(enrich);
-    status.textContent = `${nf(ALL.length)} baris formasi dimuat dari ${n} file.` + (errs.length ? " Gagal: " + errs.join("; ") : "");
+    setStatus(`${nf(ALL.length)} baris formasi dimuat dari ${n} file.` + (errs.length ? " Gagal: " + errs.join("; ") : ""), false);
     buildFilters();
     $("#app").hidden = false;
+    drop.hidden = true; foot.hidden = false;
     limit = PAGE; sortKey = null;
     apply();
   }
