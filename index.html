@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filter dan Analisis Formasi CASN</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1c2430; --muted: #667085; --line: #e3e7ee;
+    --accent: #1d5fd1; --accent-soft: #e8f0fd; --chip: #eef1f6; --bar: #5b8def;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --card: #1a2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2b3441;
+      --accent: #6ea0ff; --accent-soft: #1e2b45; --chip: #242d3a; --bar: #4f7fe0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  #drop { border: 2px dashed var(--line); text-align: center; padding: 22px 12px; cursor: pointer; transition: .15s; }
+  #drop.over, #drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+  #drop b { color: var(--accent); }
+  #status { margin-top: 8px; color: var(--muted); }
+  #status.err { color: #d33; }
+  .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  input[type=text], input[type=number], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  .chip b { font-variant-numeric: tabular-nums; }
+  button { font: inherit; padding: 7px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { opacity: .9; color: #fff; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; background: var(--card); }
+  th.sorted::after { content: attr(data-dir); margin-left: 4px; color: var(--accent); }
+  tr.row { cursor: pointer; }
+  tr.row:hover td { background: var(--accent-soft); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .small { font-size: 12px; color: var(--muted); }
+  tr.detail td { background: var(--bg); }
+  .detail h4 { margin: 10px 0 4px; font-size: 13px; }
+  .detail ul { margin: 0; padding-left: 18px; }
+  .detail li { margin-bottom: 4px; }
+  .tag { display: inline-block; background: var(--chip); border-radius: 5px; padding: 1px 7px; font-size: 12px; margin: 0 4px 4px 0; }
+  .empty { text-align: center; color: var(--muted); padding: 30px; }
+  .more { text-align: center; padding: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .kpi .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+  .grid2 .card { margin: 0; }
+  .br { display: grid; grid-template-columns: minmax(120px, 38%) 1fr 56px; gap: 8px; align-items: center; padding: 2px 0; }
+  .bl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .bl.link { cursor: pointer; }
+  .bl.link:hover { color: var(--accent); text-decoration: underline; }
+  .bt { background: var(--chip); border-radius: 4px; height: 12px; overflow: hidden; }
+  .bf { background: var(--bar); height: 100%; }
+  .bv { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Filter dan Analisis Formasi CASN</h1>
+  <p class="sub">Muat file JSON hasil unduhan dari API, lalu filter dan lihat ringkasannya. Data diproses di browser saja.</p>
+
+  <div class="card" id="drop">
+    <div><b>Pilih file JSON</b> atau seret ke sini (boleh lebih dari satu file, otomatis digabung)</div>
+    <input type="file" id="file" accept=".json,application/json" multiple hidden>
+    <div id="status">Belum ada data.</div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="card">
+      <div class="filters">
+        <div>
+          <label for="fInstansi">Instansi</label>
+          <input type="text" id="fInstansi" list="dlInstansi" placeholder="mis. Badan Gizi Nasional" autocomplete="off">
+          <datalist id="dlInstansi"></datalist>
+        </div>
+        <div>
+          <label for="fLokasi">Lokasi / satuan kerja</label>
+          <input type="text" id="fLokasi" list="dlLokasi" placeholder="mis. Pemalang" autocomplete="off">
+          <datalist id="dlLokasi"></datalist>
+        </div>
+        <div>
+          <label for="fProdi">Program studi saya</label>
+          <input type="text" id="fProdi" list="dlProdi" placeholder="mis. S-1 SISTEM INFORMASI" autocomplete="off">
+          <datalist id="dlProdi"></datalist>
+        </div>
+        <div>
+          <label for="fQuery">Cari kata (jabatan, uraian, dll.)</label>
+          <input type="text" id="fQuery" placeholder="mis. data" autocomplete="off">
+        </div>
+        <div>
+          <label for="fJenjang">Jenjang</label>
+          <select id="fJenjang"></select>
+        </div>
+        <div>
+          <label for="fPengadaan">Jenis pengadaan</label>
+          <select id="fPengadaan"></select>
+        </div>
+        <div>
+          <label for="fFormasi">Jenis formasi</label>
+          <select id="fFormasi"></select>
+        </div>
+        <div>
+          <label for="fDisab">Disabilitas</label>
+          <select id="fDisab">
+            <option value="">Semua</option>
+            <option value="0">Non-disabilitas</option>
+            <option value="1">Disabilitas</option>
+          </select>
+        </div>
+        <div>
+          <label for="fStr">Butuh STR</label>
+          <select id="fStr">
+            <option value="">Semua</option>
+            <option value="no">Tidak butuh STR</option>
+            <option value="yes">Butuh STR</option>
+          </select>
+        </div>
+        <div>
+          <label for="fUsia">Usia saya (tahun)</label>
+          <input type="number" id="fUsia" min="15" max="80" placeholder="mis. 30">
+        </div>
+        <div>
+          <label for="fJumlah">Kuota minimal per baris</label>
+          <input type="number" id="fJumlah" min="0" placeholder="mis. 2">
+        </div>
+        <div>
+          <label for="fGaji">Penghasilan maks. minimal (Rp)</label>
+          <input type="number" id="fGaji" min="0" step="100000" placeholder="mis. 7000000">
+        </div>
+        <div>
+          <label for="fMode">Tampilan</label>
+          <select id="fMode">
+            <option value="lokasi">Per lokasi (satu baris per formasi)</option>
+            <option value="jabatan">Per jabatan (lokasi dikelompokkan)</option>
+          </select>
+        </div>
+      </div>
+      <div class="bar">
+        <div class="stats">
+          <span class="chip">Baris: <b id="sRows">0</b></span>
+          <span class="chip">Total kebutuhan: <b id="sJumlah">0</b></span>
+          <span class="chip">Instansi: <b id="sInst">0</b></span>
+        </div>
+        <div>
+          <button id="btnReset">Reset filter</button>
+          <button id="btnCsv" class="primary">Unduh CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tabBtnList" class="on">Daftar formasi</button>
+      <button id="tabBtnSum">Ringkasan analisis</button>
+    </div>
+
+    <div id="tabList" class="card tablewrap">
+      <table>
+        <thead><tr id="head"></tr></thead>
+        <tbody id="body"></tbody>
+      </table>
+      <div class="more" id="more" hidden><button id="btnMore">Tampilkan lebih banyak</button></div>
+    </div>
+
+    <div id="tabSum" hidden>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card"><h2>Instansi dengan kebutuhan terbanyak</h2><div id="cInstansi"></div></div>
+        <div class="card"><h2>Jabatan dengan kebutuhan terbanyak</h2><div id="cJabatan"></div></div>
+        <div class="card"><h2>Lokasi / satuan kerja terbanyak</h2><div id="cLokasi"></div></div>
+        <div class="card"><h2>Program studi yang paling banyak diterima</h2><div id="cProdi"></div>
+          <div class="note">Satu formasi dihitung untuk setiap prodi yang diterimanya, jadi angkanya tidak dijumlahkan.</div></div>
+        <div class="card"><h2>Jenis formasi</h2><div id="cFormasi"></div></div>
+        <div class="card"><h2>Jenjang pendidikan</h2><div id="cJenjang"></div></div>
+        <div class="card"><h2>Batas usia maksimal</h2><div id="cUsia"></div></div>
+        <div class="card"><h2>Penghasilan maksimal (per baris)</h2><div id="cGaji"></div></div>
+      </div>
+      <div class="note">Semua angka mengikuti filter yang sedang aktif. Klik nama instansi, lokasi, atau prodi untuk memfilter.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const rupiah = n => (n == null || n === "") ? "-" : "Rp " + Number(n).toLocaleString("id-ID");
+  const nf = n => Number(n).toLocaleString("id-ID");
+  const PAGE = 100;
+  const mn = (a, b) => a == null ? b : b == null ? a : Math.min(a, b);
+  const mx = (a, b) => a == null ? b : b == null ? a : Math.max(a, b);
+
+  let ALL = [], VIEW = [], ITEMS = [];
+  let limit = PAGE, sortKey = null, sortDir = 1;
+
+  // ---------- muat file ----------
+  const drop = $("#drop"), fileInput = $("#file"), status = $("#status");
+  drop.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => loadFiles(fileInput.files));
+  ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", ev => loadFiles(ev.dataTransfer.files));
+
+  function enrich(x) {
+    const parts = String(x.lokasi_formasi || "").split("|").map(s => s.trim()).filter(Boolean);
+    x._satker = parts[1] || parts[0] || "";
+    x._unit = parts[2] || "";
+    x._prodi = String(x.nama_pendidikan || "").split("|").map(s => s.trim()).filter(Boolean);
+    x._jenjang = String(x.group_pendidikan || "").split("|").map(s => s.trim()).filter(Boolean);
+    x._str = !!x.is_butuh_str && String(x.is_butuh_str) !== "0";
+    x._hay = [x.nama_jabatan, x.lokasi_formasi, x.nama_pendidikan, x.jobdesc, x.instansi].join(" ").toLowerCase();
+    return x;
+  }
+
+  async function loadFiles(files) {
+    status.className = "";
+    const map = new Map();
+    const errs = [];
+    let n = 0;
+    const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name));
+    for (const f of sorted) {
+      try {
+        const json = JSON.parse(await f.text());
+        const arr = Array.isArray(json) ? json : json.data;
+        if (!Array.isArray(arr)) throw new Error("tidak ada array 'data'");
+        for (const it of arr) map.set(it.id || JSON.stringify(it), it);
+        n++;
+      } catch (e) {
+        errs.push(f.name + ": " + e.message);
+      }
+    }
+    if (!map.size) {
+      status.className = "err";
+      status.textContent = "Gagal memuat. " + errs.join("; ");
+      return;
+    }
+    ALL = [...map.values()].map(enrich);
+    status.textContent = `${nf(ALL.length)} baris formasi dimuat dari ${n} file.` + (errs.length ? " Gagal: " + errs.join("; ") : "");
+    buildFilters();
+    $("#app").hidden = false;
+    limit = PAGE; sortKey = null;
+    apply();
+  }
+
+  // ---------- opsi filter ----------
+  function uniq(arr) { return [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, "id")); }
+  function setSelect(sel, vals) {
+    $(sel).innerHTML = `<option value="">Semua</option>` + vals.map(v => `<option>${esc(v)}</option>`).join("");
+  }
+  function setDatalist(sel, vals, counts) {
+    $(sel).innerHTML = vals.map(v => `<option value="${esc(v)}">${counts ? counts[v] + " baris" : ""}</option>`).join("");
+  }
+  function buildFilters() {
+    const ci = {}; ALL.forEach(x => ci[x.instansi] = (ci[x.instansi] || 0) + 1);
+    setDatalist("#dlInstansi", uniq(ALL.map(x => x.instansi)), ci);
+    const cl = {}; ALL.forEach(x => cl[x._satker] = (cl[x._satker] || 0) + 1);
+    setDatalist("#dlLokasi", uniq(ALL.map(x => x._satker)), cl);
+    setDatalist("#dlProdi", uniq(ALL.flatMap(x => x._prodi)));
+    setSelect("#fJenjang", uniq(ALL.flatMap(x => x._jenjang)));
+    setSelect("#fPengadaan", uniq(ALL.map(x => x.jenis_pengadaan)));
+    setSelect("#fFormasi", uniq(ALL.map(x => x.jenis_formasi)));
+  }
+
+  ["#fInstansi", "#fLokasi", "#fProdi", "#fQuery", "#fUsia", "#fJumlah", "#fGaji"].forEach(s =>
+    $(s).addEventListener("input", () => { limit = PAGE; apply(); }));
+  ["#fJenjang", "#fPengadaan", "#fFormasi", "#fDisab", "#fStr"].forEach(s =>
+    $(s).addEventListener("change", () => { limit = PAGE; apply(); }));
+  $("#fMode").addEventListener("change", () => { sortKey = null; limit = PAGE; apply(); });
+  $("#btnReset").addEventListener("click", () => {
+    ["#fInstansi", "#fLokasi", "#fProdi", "#fQuery", "#fUsia", "#fJumlah", "#fGaji"].forEach(s => $(s).value = "");
+    ["#fJenjang", "#fPengadaan", "#fFormasi", "#fDisab", "#fStr"].forEach(s => $(s).value = "");
+    limit = PAGE; apply();
+  });
+  $("#btnMore").addEventListener("click", () => { limit += PAGE; renderTable(); });
+
+  function showTab(which) {
+    $("#tabList").hidden = which !== "list";
+    $("#tabSum").hidden = which !== "sum";
+    $("#tabBtnList").classList.toggle("on", which === "list");
+    $("#tabBtnSum").classList.toggle("on", which === "sum");
+  }
+  $("#tabBtnList").addEventListener("click", () => showTab("list"));
+  $("#tabBtnSum").addEventListener("click", () => showTab("sum"));
+
+  // ---------- filter ----------
+  function apply() {
+    const inst = $("#fInstansi").value.trim().toLowerCase();
+    const lok = $("#fLokasi").value.trim().toLowerCase();
+    const prodi = $("#fProdi").value.trim().toLowerCase();
+    const words = $("#fQuery").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const jenjang = $("#fJenjang").value, pg = $("#fPengadaan").value, fm = $("#fFormasi").value;
+    const dis = $("#fDisab").value, str = $("#fStr").value;
+    const usia = $("#fUsia").value === "" ? null : +$("#fUsia").value;
+    const minJ = $("#fJumlah").value === "" ? null : +$("#fJumlah").value;
+    const minG = $("#fGaji").value === "" ? null : +$("#fGaji").value;
+
+    VIEW = ALL.filter(x => {
+      if (inst && !String(x.instansi || "").toLowerCase().includes(inst)) return false;
+      if (lok && !String(x.lokasi_formasi || "").toLowerCase().includes(lok)) return false;
+      if (prodi && !x._prodi.some(p => p.toLowerCase().includes(prodi))) return false;
+      if (jenjang && !x._jenjang.includes(jenjang)) return false;
+      if (pg && x.jenis_pengadaan !== pg) return false;
+      if (fm && x.jenis_formasi !== fm) return false;
+      if (dis && String(x.is_disabilitas) !== dis) return false;
+      if (str === "yes" && !x._str) return false;
+      if (str === "no" && x._str) return false;
+      if (usia != null && ((x.usia_min != null && usia < x.usia_min) || (x.usia_max != null && usia > x.usia_max))) return false;
+      if (minJ != null && !(Number(x.jumlah) >= minJ)) return false;
+      if (minG != null && !(Number(x.penghasilan_max) >= minG)) return false;
+      if (words.length && !words.every(w => x._hay.includes(w))) return false;
+      return true;
+    });
+
+    ITEMS = $("#fMode").value === "jabatan" ? groupRows(VIEW) : VIEW.slice();
+    sortItems();
+
+    $("#sRows").textContent = nf(VIEW.length);
+    $("#sJumlah").textContent = nf(VIEW.reduce((s, x) => s + (Number(x.jumlah) || 0), 0));
+    $("#sInst").textContent = nf(new Set(VIEW.map(x => x.instansi)).size);
+
+    renderTable();
+    renderSummary();
+  }
+
+  function groupRows(rows) {
+    const m = new Map();
+    for (const x of rows) {
+      const k = [x.instansi, x.jabatan_kode, x.nama_jabatan, x.jenis_formasi].join("¦");
+      let g = m.get(k);
+      if (!g) {
+        g = { instansi: x.instansi, nama_jabatan: x.nama_jabatan, jabatan_kode: x.jabatan_kode, jenis_formasi: x.jenis_formasi,
+              jenis_pengadaan: x.jenis_pengadaan, rows: [], jumlah: 0, usia_min: null, usia_max: null, penghasilan_min: null, penghasilan_max: null };
+        m.set(k, g);
+      }
+      g.rows.push(x);
+      g.jumlah += Number(x.jumlah) || 0;
+      g.usia_min = mn(g.usia_min, x.usia_min); g.usia_max = mx(g.usia_max, x.usia_max);
+      g.penghasilan_min = mn(g.penghasilan_min, x.penghasilan_min); g.penghasilan_max = mx(g.penghasilan_max, x.penghasilan_max);
+    }
+    const out = [...m.values()];
+    out.forEach(g => g.nLokasi = g.rows.length);
+    return out;
+  }
+
+  // ---------- tabel ----------
+  const COLS_LOKASI = [["instansi", "Instansi"], ["nama_jabatan", "Jabatan"], ["jenis_formasi", "Formasi"], ["_satker", "Lokasi"], ["jumlah", "Jumlah"], ["usia_max", "Usia"], ["penghasilan_max", "Penghasilan"]];
+  const COLS_JABATAN = [["instansi", "Instansi"], ["nama_jabatan", "Jabatan"], ["jenis_formasi", "Formasi"], ["nLokasi", "Jumlah lokasi"], ["jumlah", "Total jumlah"], ["usia_max", "Usia"], ["penghasilan_max", "Penghasilan"]];
+
+  function sortItems() {
+    if (!sortKey) return;
+    ITEMS.sort((a, b) => {
+      const va = a[sortKey], vb = b[sortKey];
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * sortDir;
+      return String(va ?? "").localeCompare(String(vb ?? ""), "id") * sortDir;
+    });
+  }
+  $("#head").addEventListener("click", e => {
+    const th = e.target.closest("th"); if (!th) return;
+    const k = th.dataset.k;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+    sortItems(); renderTable();
+  });
+
+  function renderTable() {
+    const grouped = $("#fMode").value === "jabatan";
+    const cols = grouped ? COLS_JABATAN : COLS_LOKASI;
+    $("#head").innerHTML = cols.map(([k, l]) =>
+      `<th data-k="${k}" class="${k === sortKey ? "sorted" : ""}" data-dir="${sortDir === 1 ? "▲" : "▼"}">${l}</th>`).join("");
+
+    const body = $("#body");
+    if (!ITEMS.length) {
+      body.innerHTML = `<tr><td colspan="7" class="empty">Tidak ada formasi yang cocok.</td></tr>`;
+      $("#more").hidden = true;
+      return;
+    }
+    const slice = ITEMS.slice(0, limit);
+    body.innerHTML = slice.map((x, i) => {
+      const usia = `${esc(x.usia_min)}–${esc(x.usia_max)}`;
+      const gaji = `${rupiah(x.penghasilan_min)}<div class="small">s/d ${rupiah(x.penghasilan_max)}</div>`;
+      const tagDis = !grouped && String(x.is_disabilitas) === "1" ? ' <span class="tag">Disabilitas</span>' : "";
+      const tagStr = !grouped && x._str ? ' <span class="tag">STR</span>' : "";
+      if (grouped) {
+        return `<tr class="row" data-i="${i}">
+          <td>${esc(x.instansi)}</td>
+          <td><b>${esc(x.nama_jabatan)}</b><div class="small">${esc(x.jabatan_kode)} · ${esc(x.jenis_pengadaan)}</div></td>
+          <td>${esc(x.jenis_formasi)}</td>
+          <td class="num">${nf(x.nLokasi)}</td>
+          <td class="num">${nf(x.jumlah)}</td>
+          <td class="num">${usia}</td>
+          <td class="num">${gaji}</td></tr>
+          <tr class="detail" id="d${i}" hidden><td colspan="7"></td></tr>`;
+      }
+      return `<tr class="row" data-i="${i}">
+          <td>${esc(x.instansi)}</td>
+          <td><b>${esc(x.nama_jabatan)}</b><div class="small">${esc(x.jabatan_kode)} · ${esc(x.jenis_pengadaan)}</div></td>
+          <td>${esc(x.jenis_formasi)}${tagDis}${tagStr}</td>
+          <td>${esc(x._satker)}<div class="small">${esc(x._unit)}</div></td>
+          <td class="num">${esc(x.jumlah)}</td>
+          <td class="num">${usia}</td>
+          <td class="num">${gaji}</td></tr>
+          <tr class="detail" id="d${i}" hidden><td colspan="7"></td></tr>`;
+    }).join("");
+    $("#more").hidden = ITEMS.length <= limit;
+    $("#btnMore").textContent = `Tampilkan lebih banyak (${nf(ITEMS.length - limit)} sisa)`;
+  }
+
+  $("#body").addEventListener("click", e => {
+    const tr = e.target.closest("tr.row"); if (!tr) return;
+    const i = +tr.dataset.i, d = document.getElementById("d" + i);
+    if (!d.hidden) { d.hidden = true; return; }
+    if (!d.firstChild.innerHTML) d.firstChild.innerHTML = $("#fMode").value === "jabatan" ? detailGroup(ITEMS[i]) : detailRow(ITEMS[i]);
+    d.hidden = false;
+  });
+
+  function prodiTags(x) { return x._prodi.map(p => `<span class="tag">${esc(p)}</span>`).join("") || "-"; }
+  function syaratList(x) {
+    const s = Array.isArray(x.persyaratan) ? x.persyaratan : [];
+    return `<ul>${s.map(r => `<li>${esc(r.nama)}${r.mandatory ? ' <span class="small">(wajib)</span>' : ""}</li>`).join("") || "<li>-</li>"}</ul>`;
+  }
+  function detailRow(x) {
+    return `<div class="detail">
+      <h4>Lokasi lengkap</h4><div>${esc(x.lokasi_formasi)}</div>
+      <h4>Uraian tugas</h4><div>${esc(x.jobdesc || "-")}</div>
+      <h4>Pendidikan (${esc(x.group_pendidikan || "-")})</h4><div>${prodiTags(x)}</div>
+      <h4>Persyaratan dokumen</h4>${syaratList(x)}
+      <div class="small" style="margin-top:8px">${esc(x.nama_event || "")} · periode ${esc(x.periode)}</div></div>`;
+  }
+  function detailGroup(g) {
+    const first = g.rows[0];
+    const locs = g.rows.slice().sort((a, b) => a._satker.localeCompare(b._satker, "id"))
+      .map(r => `<span class="tag">${esc(r._satker)} (${esc(r.jumlah)})</span>`).join("");
+    return `<div class="detail">
+      <h4>Lokasi penempatan (${nf(g.nLokasi)})</h4><div>${locs}</div>
+      <h4>Pendidikan (${esc(first.group_pendidikan || "-")})</h4><div>${prodiTags(first)}</div>
+      <h4>Persyaratan dokumen</h4>${syaratList(first)}
+      <div class="small" style="margin-top:8px">Pendidikan dan persyaratan diambil dari lokasi pertama; bisa berbeda antar lokasi.</div></div>`;
+  }
+
+  // ---------- ringkasan ----------
+  function sumBy(rows, keyFn, valFn) {
+    const m = new Map();
+    for (const x of rows) {
+      const keys = [].concat(keyFn(x));
+      const v = valFn(x);
+      for (const k of keys) if (k) m.set(k, (m.get(k) || 0) + v);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  function bars(sel, entries, filterId) {
+    const max = Math.max(1, ...entries.map(e => e[1]));
+    $(sel).innerHTML = entries.map(([l, v]) =>
+      `<div class="br"><div class="bl${filterId ? " link" : ""}" ${filterId ? `data-f="${filterId}"` : ""} data-v="${esc(l)}" title="${esc(l)}">${esc(l)}</div>
+       <div class="bt"><div class="bf" style="width:${(v / max * 100).toFixed(1)}%"></div></div><div class="bv">${nf(v)}</div></div>`).join("")
+      || '<div class="small">Tidak ada data.</div>';
+  }
+  function median(arr) {
+    if (!arr.length) return null;
+    const s = arr.slice().sort((a, b) => a - b), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function renderSummary() {
+    const jml = x => Number(x.jumlah) || 0;
+    const totalJ = VIEW.reduce((s, x) => s + jml(x), 0);
+    const kpi = [
+      [nf(VIEW.length), "baris formasi"], [nf(totalJ), "total kebutuhan"],
+      [nf(new Set(VIEW.map(x => x.instansi)).size), "instansi"],
+      [nf(new Set(VIEW.map(x => x.instansi + "|" + x.jabatan_kode + "|" + x.nama_jabatan)).size), "jabatan unik"],
+      [nf(new Set(VIEW.map(x => x.instansi + "|" + x._satker)).size), "lokasi / satker"],
+    ];
+    $("#kpis").innerHTML = kpi.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+
+    bars("#cInstansi", sumBy(VIEW, x => x.instansi, jml).slice(0, 10), "instansi");
+    bars("#cJabatan", sumBy(VIEW, x => x.nama_jabatan, jml).slice(0, 10));
+    bars("#cLokasi", sumBy(VIEW, x => x._satker, jml).slice(0, 10), "lokasi");
+    bars("#cProdi", sumBy(VIEW, x => x._prodi, jml).slice(0, 10), "prodi");
+    bars("#cFormasi", sumBy(VIEW, x => x.jenis_formasi, jml));
+    bars("#cJenjang", sumBy(VIEW, x => x._jenjang, jml));
+    bars("#cUsia", sumBy(VIEW, x => x.usia_max != null ? "Maks. " + x.usia_max + " th" : "", jml));
+
+    const g = VIEW.map(x => Number(x.penghasilan_max)).filter(n => n > 0);
+    $("#cGaji").innerHTML = g.length ? `
+      <div class="br"><div class="bl">Terendah</div><div></div><div class="bv" style="width:auto;white-space:nowrap">${rupiah(Math.min(...g))}</div></div>
+      <div class="br"><div class="bl">Median</div><div></div><div class="bv" style="width:auto;white-space:nowrap">${rupiah(median(g))}</div></div>
+      <div class="br"><div class="bl">Tertinggi</div><div></div><div class="bv" style="width:auto;white-space:nowrap">${rupiah(Math.max(...g))}</div></div>` :
+      '<div class="small">Tidak ada data.</div>';
+  }
+
+  $("#tabSum").addEventListener("click", e => {
+    const el = e.target.closest(".bl.link"); if (!el) return;
+    const map = { instansi: "#fInstansi", lokasi: "#fLokasi", prodi: "#fProdi" };
+    $(map[el.dataset.f]).value = el.dataset.v;
+    limit = PAGE; apply();
+  });
+
+  // ---------- CSV ----------
+  $("#btnCsv").addEventListener("click", () => {
+    const cols = ["instansi", "jenis_pengadaan", "jenis_formasi", "jabatan_kode", "nama_jabatan", "_satker", "_unit", "lokasi_formasi",
+      "group_pendidikan", "nama_pendidikan", "is_disabilitas", "is_butuh_str", "jumlah", "usia_min", "usia_max", "penghasilan_min", "penghasilan_max", "jobdesc"];
+    const head = cols.map(c => c.replace(/^_/, ""));
+    const cell = v => {
+      let s = String(v ?? "");
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const csv = [head.join(",")].concat(VIEW.map(x => cols.map(c => cell(x[c])).join(","))).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    const inst = $("#fInstansi").value.trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "semua";
+    a.download = `formasi-${inst}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+})();
+</script>
+</body>
+</html>
