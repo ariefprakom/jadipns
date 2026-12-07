@@ -71,6 +71,10 @@
   .bf { background: var(--bar); height: 100%; }
   .bv { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
   .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .scroll { max-height: 360px; overflow: auto; padding-right: 4px; }
+  .hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .hdr h2 { margin: 0; }
+  .hdr select { width: auto; padding: 4px 8px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -105,6 +109,14 @@
         <div>
           <label for="fQuery">Cari kata (jabatan, uraian, dll.)</label>
           <input type="text" id="fQuery" placeholder="mis. data" autocomplete="off">
+        </div>
+        <div>
+          <label for="fProv">Provinsi penempatan</label>
+          <select id="fProv"></select>
+        </div>
+        <div>
+          <label for="fWilayah">Wilayah (pulau)</label>
+          <select id="fWilayah"></select>
         </div>
         <div>
           <label for="fJenjang">Jenjang</label>
@@ -185,7 +197,14 @@
       <div class="grid2">
         <div class="card"><h2>Instansi dengan kebutuhan terbanyak</h2><div id="cInstansi"></div></div>
         <div class="card"><h2>Jabatan dengan kebutuhan terbanyak</h2><div id="cJabatan"></div></div>
+        <div class="card"><div class="hdr"><h2>Sebaran per provinsi</h2>
+          <select id="mProv"><option value="kuota">Ukuran: kuota</option><option value="baris">Ukuran: jumlah formasi</option><option value="instansi">Ukuran: jumlah instansi</option></select></div>
+          <div id="cProv" class="scroll"></div></div>
+        <div class="card"><h2>Sebaran per wilayah (pulau)</h2><div id="cWilayah"></div></div>
+        <div class="card"><h2>Kabupaten / kota terbanyak</h2><div id="cKab"></div></div>
         <div class="card"><h2>Lokasi / satuan kerja terbanyak</h2><div id="cLokasi"></div></div>
+        <div class="card"><h2>Lokasi yang provinsinya belum dikenali</h2><div id="cUnk"></div>
+          <div class="note">Biasanya kantor pusat atau satuan kerja tanpa nama daerah. Periksa manual bila perlu.</div></div>
         <div class="card"><h2>Program studi yang paling banyak diterima</h2><div id="cProdi"></div>
           <div class="note">Satu formasi dihitung untuk setiap prodi yang diterimanya, jadi angkanya tidak dijumlahkan.</div></div>
         <div class="card"><h2>Jenis formasi</h2><div id="cFormasi"></div></div>
@@ -193,7 +212,8 @@
         <div class="card"><h2>Batas usia maksimal</h2><div id="cUsia"></div></div>
         <div class="card"><h2>Penghasilan maksimal (per baris)</h2><div id="cGaji"></div></div>
       </div>
-      <div class="note">Semua angka mengikuti filter yang sedang aktif. Klik nama instansi, lokasi, atau prodi untuk memfilter.</div>
+      <div class="note">Semua angka mengikuti filter yang sedang aktif. Klik nama instansi, provinsi, wilayah, kabupaten/kota, lokasi, atau prodi untuk memfilter.
+        Provinsi tidak ada di data API: ia diturunkan dengan mencocokkan nama kabupaten/kota atau provinsi pada kolom lokasi_formasi. Hasilnya perkiraan, bukan data resmi.</div>
     </div>
   </div>
 </div>
@@ -207,6 +227,54 @@
   const PAGE = 100;
   const mn = (a, b) => a == null ? b : b == null ? a : Math.min(a, b);
   const mx = (a, b) => a == null ? b : b == null ? a : Math.max(a, b);
+
+  // ---------- pemetaan wilayah ----------
+  const WIL = /*__WILAYAH__*/{"p":["Aceh","Sumatera Utara","Sumatera Barat","Riau","Jambi","Sumatera Selatan","Bengkulu","Lampung","Kepulauan Bangka Belitung","Kepulauan Riau","DKI Jakarta","Jawa Barat","Jawa Tengah","Daerah Istimewa Yogyakarta","Jawa Timur","Banten","Bali","Nusa Tenggara Barat","Nusa Tenggara Timur","Kalimantan Barat","Kalimantan Tengah","Kalimantan Selatan","Kalimantan Timur","Kalimantan Utara","Sulawesi Utara","Sulawesi Tengah","Sulawesi Selatan","Sulawesi Tenggara","Gorontalo","Sulawesi Barat","Maluku","Maluku Utara","Papua","Papua Barat","Papua Selatan","Papua Tengah","Papua Pegunungan","Papua Barat Daya"],"r":[["Aceh Selatan","k",0],["Aceh Tenggara","k",0],["Aceh Timur","k",0],["Aceh Tengah","k",0],["Aceh Barat","k",0],["Aceh Besar","k",0],["Pidie","k",0],["Aceh Utara","k",0],["Simeulue","k",0],["Aceh Singkil","k",0],["Bireuen","k",0],["Aceh Barat Daya","k",0],["Gayo Lues","k",0],["Aceh Jaya","k",0],["Nagan Raya","k",0],["Aceh Tamiang","k",0],["Bener Meriah","k",0],["Pidie Jaya","k",0],["Banda Aceh","c",0],["Sabang","c",0],["Lhokseumawe","c",0],["Langsa","c",0],["Subulussalam","c",0],["Tapanuli Tengah","k",1],["Tapanuli Utara","k",1],["Tapanuli Selatan","k",1],["Nias","k",1],["Langkat","k",1],["Karo","k",1],["Deli Serdang","k",1],["Simalungun","k",1],["Asahan","k",1],["Labuhanbatu","k",1],["Dairi","k",1],["Toba Samosir","k",1],["Mandailing Natal","k",1],["Nias Selatan","k",1],["Pakpak Bharat","k",1],["Humbang Hasundutan","k",1],["Samosir","k",1],["Serdang Bedagai","k",1],["Batu Bara","k",1],["Padang Lawas Utara","k",1],["Padang Lawas","k",1],["Labuhanbatu Selatan","k",1],["Labuhanbatu Utara","k",1],["Nias Utara","k",1],["Nias Barat","k",1],["Medan","c",1],["Pematangsiantar","c",1],["Sibolga","c",1],["Tanjung Balai","c",1],["Binjai","c",1],["Tebing Tinggi","c",1],["Padang Sidempuan","c",1],["Gunungsitoli","c",1],["Pesisir Selatan","k",2],["Solok","k",2],["Sijunjung","k",2],["Tanah Datar","k",2],["Padang Pariaman","k",2],["Agam","k",2],["Lima Puluh Kota","k",2],["Pasaman","k",2],["Kepulauan Mentawai","k",2],["Dharmasraya","k",2],["Solok Selatan","k",2],["Pasaman Barat","k",2],["Padang","c",2],["Solok","c",2],["Sawahlunto","c",2],["Padang Panjang","c",2],["Bukittinggi","c",2],["Payakumbuh","c",2],["Pariaman","c",2],["Kampar","k",3],["Indragiri Hulu","k",3],["Bengkalis","k",3],["Indragiri Hilir","k",3],["Pelalawan","k",3],["Rokan Hulu","k",3],["Rokan Hilir","k",3],["Siak","k",3],["Kuantan Singingi","k",3],["Kepulauan Meranti","k",3],["Pekanbaru","c",3],["Dumai","c",3],["Kerinci","k",4],["Merangin","k",4],["Sarolangun","k",4],["Batanghari","k",4],["Muaro Jambi","k",4],["Tanjung Jabung Barat","k",4],["Tanjung Jabung Timur","k",4],["Bungo","k",4],["Tebo","k",4],["Jambi","c",4],["Sungai Penuh","c",4],["Ogan Komering Ulu","k",5],["Ogan Komering Ilir","k",5],["Muara Enim","k",5],["Lahat","k",5],["Musi Rawas","k",5],["Musi Banyuasin","k",5],["Banyuasin","k",5],["Ogan Komering Ulutimur","k",5],["Ogan Komering Uluselatan","k",5],["Ogan Ilir","k",5],["Empat Lawang","k",5],["Penukal Abab Lematangilir","k",5],["Musi Rawas Utara","k",5],["Palembang","c",5],["Pagar Alam","c",5],["Lubuk Linggau","c",5],["Prabumulih","c",5],["Bengkulu Selatan","k",6],["Rejang Lebong","k",6],["Bengkulu Utara","k",6],["Kaur","k",6],["Seluma","k",6],["Muko Muko","k",6],["Lebong","k",6],["Kepahiang","k",6],["Bengkulu Tengah","k",6],["Bengkulu","c",6],["Lampung Selatan","k",7],["Lampung Tengah","k",7],["Lampung Utara","k",7],["Lampung Barat","k",7],["Tulang Bawang","k",7],["Tanggamus","k",7],["Lampung Timur","k",7],["Way Kanan","k",7],["Pesawaran","k",7],["Pringsewu","k",7],["Mesuji","k",7],["Tulang Bawang Barat","k",7],["Pesisir Barat","k",7],["Bandar Lampung","c",7],["Metro","c",7],["Bangka","k",8],["Belitung","k",8],["Bangka Selatan","k",8],["Bangka Tengah","k",8],["Bangka Barat","k",8],["Belitung Timur","k",8],["Pangkal Pinang","c",8],["Bintan","k",9],["Karimun","k",9],["Natuna","k",9],["Lingga","k",9],["Kepulauan Anambas","k",9],["Batam","c",9],["Tanjung Pinang","c",9],["Kepulauan Seribu","k",10],["Jakarta Pusat","c",10],["Jakarta Utara","c",10],["Jakarta Barat","c",10],["Jakarta Selatan","c",10],["Jakarta Timur","c",10],["Bogor","k",11],["Sukabumi","k",11],["Cianjur","k",11],["Bandung","k",11],["Garut","k",11],["Tasikmalaya","k",11],["Ciamis","k",11],["Kuningan","k",11],["Cirebon","k",11],["Majalengka","k",11],["Sumedang","k",11],["Indramayu","k",11],["Subang","k",11],["Purwakarta","k",11],["Karawang","k",11],["Bekasi","k",11],["Bandung Barat","k",11],["Pangandaran","k",11],["Bogor","c",11],["Sukabumi","c",11],["Bandung","c",11],["Cirebon","c",11],["Bekasi","c",11],["Depok","c",11],["Cimahi","c",11],["Tasikmalaya","c",11],["Banjar","c",11],["Cilacap","k",12],["Banyumas","k",12],["Purbalingga","k",12],["Banjarnegara","k",12],["Kebumen","k",12],["Purworejo","k",12],["Wonosobo","k",12],["Magelang","k",12],["Boyolali","k",12],["Klaten","k",12],["Sukoharjo","k",12],["Wonogiri","k",12],["Karanganyar","k",12],["Sragen","k",12],["Grobogan","k",12],["Blora","k",12],["Rembang","k",12],["Pati","k",12],["Kudus","k",12],["Jepara","k",12],["Demak","k",12],["Semarang","k",12],["Temanggung","k",12],["Kendal","k",12],["Batang","k",12],["Pekalongan","k",12],["Pemalang","k",12],["Tegal","k",12],["Brebes","k",12],["Magelang","c",12],["Surakarta","c",12],["Salatiga","c",12],["Semarang","c",12],["Pekalongan","c",12],["Tegal","c",12],["Kulon Progo","k",13],["Bantul","k",13],["Gunungkidul","k",13],["Sleman","k",13],["Yogyakarta","c",13],["Pacitan","k",14],["Ponorogo","k",14],["Trenggalek","k",14],["Tulungagung","k",14],["Blitar","k",14],["Kediri","k",14],["Malang","k",14],["Lumajang","k",14],["Jember","k",14],["Banyuwangi","k",14],["Bondowoso","k",14],["Situbondo","k",14],["Probolinggo","k",14],["Pasuruan","k",14],["Sidoarjo","k",14],["Mojokerto","k",14],["Jombang","k",14],["Nganjuk","k",14],["Madiun","k",14],["Magetan","k",14],["Ngawi","k",14],["Bojonegoro","k",14],["Tuban","k",14],["Lamongan","k",14],["Gresik","k",14],["Bangkalan","k",14],["Sampang","k",14],["Pamekasan","k",14],["Sumenep","k",14],["Kediri","c",14],["Blitar","c",14],["Malang","c",14],["Probolinggo","c",14],["Pasuruan","c",14],["Mojokerto","c",14],["Madiun","c",14],["Surabaya","c",14],["Batu","c",14],["Pandeglang","k",15],["Lebak","k",15],["Tangerang","k",15],["Serang","k",15],["Tangerang","c",15],["Cilegon","c",15],["Serang","c",15],["Tangerang Selatan","c",15],["Jembrana","k",16],["Tabanan","k",16],["Badung","k",16],["Gianyar","k",16],["Klungkung","k",16],["Bangli","k",16],["Karangasem","k",16],["Buleleng","k",16],["Denpasar","c",16],["Lombok Barat","k",17],["Lombok Tengah","k",17],["Lombok Timur","k",17],["Sumbawa","k",17],["Dompu","k",17],["Bima","k",17],["Sumbawa Barat","k",17],["Lombok Utara","k",17],["Mataram","c",17],["Bima","c",17],["Kupang","k",18],["Timor Tengah Selatan","k",18],["Timor Tengah Utara","k",18],["Belu","k",18],["Alor","k",18],["Flores Timur","k",18],["Sikka","k",18],["Ende","k",18],["Ngada","k",18],["Manggarai","k",18],["Sumba Timur","k",18],["Sumba Barat","k",18],["Lembata","k",18],["Rote Ndao","k",18],["Manggarai Barat","k",18],["Nagekeo","k",18],["Sumba Tengah","k",18],["Sumba Barat Daya","k",18],["Manggarai Timur","k",18],["Sabu Raijua","k",18],["Malaka","k",18],["Kupang","c",18],["Sambas","k",19],["Mempawah","k",19],["Sanggau","k",19],["Ketapang","k",19],["Sintang","k",19],["Kapuas Hulu","k",19],["Bengkayang","k",19],["Landak","k",19],["Sekadau","k",19],["Melawi","k",19],["Kayong Utara","k",19],["Kubu Raya","k",19],["Pontianak","c",19],["Singkawang","c",19],["Kotawaringin Barat","k",20],["Kotawaringin Timur","k",20],["Kapuas","k",20],["Barito Selatan","k",20],["Barito Utara","k",20],["Katingan","k",20],["Seruyan","k",20],["Sukamara","k",20],["Lamandau","k",20],["Gunung Mas","k",20],["Pulang Pisau","k",20],["Murung Raya","k",20],["Barito Timur","k",20],["Palangkaraya","c",20],["Tanah Laut","k",21],["Kotabaru","k",21],["Banjar","k",21],["Barito Kuala","k",21],["Tapin","k",21],["Hulu Sungai Selatan","k",21],["Hulu Sungai Tengah","k",21],["Hulu Sungai Utara","k",21],["Tabalong","k",21],["Tanah Bumbu","k",21],["Balangan","k",21],["Banjarmasin","c",21],["Banjarbaru","c",21],["Paser","k",22],["Kutai Kartanegara","k",22],["Berau","k",22],["Kutai Barat","k",22],["Kutai Timur","k",22],["Penajam Paser Utara","k",22],["Mahakam Ulu","k",22],["Balikpapan","c",22],["Samarinda","c",22],["Bontang","c",22],["Bulungan","k",23],["Malinau","k",23],["Nunukan","k",23],["Tana Tidung","k",23],["Tarakan","c",23],["Bolaang Mongondow","k",24],["Minahasa","k",24],["Kepulauan Sangihe","k",24],["Kepulauan Talaud","k",24],["Minahasa Selatan","k",24],["Minahasa Utara","k",24],["Minahasa Tenggara","k",24],["Bolaang Mongondowutara","k",24],["Kepulauan Siau Tagulandangbiaro","k",24],["Bolaang Mongondowtimur","k",24],["Bolaang Mongondowselatan","k",24],["Manado","c",24],["Bitung","c",24],["Tomohon","c",24],["Kotamobagu","c",24],["Banggai","k",25],["Poso","k",25],["Donggala","k",25],["Toli Toli","k",25],["Buol","k",25],["Morowali","k",25],["Banggai Kepulauan","k",25],["Parigi Moutong","k",25],["Tojo Una Una","k",25],["Sigi","k",25],["Banggai Laut","k",25],["Morowali Utara","k",25],["Palu","c",25],["Kepulauan Selayar","k",26],["Bulukumba","k",26],["Bantaeng","k",26],["Jeneponto","k",26],["Takalar","k",26],["Gowa","k",26],["Sinjai","k",26],["Bone","k",26],["Maros","k",26],["Pangkajene Kepulauan","k",26],["Barru","k",26],["Soppeng","k",26],["Wajo","k",26],["Sidenreng Rappang","k",26],["Pinrang","k",26],["Enrekang","k",26],["Luwu","k",26],["Tana Toraja","k",26],["Luwu Utara","k",26],["Luwu Timur","k",26],["Toraja Utara","k",26],["Makassar","c",26],["Pare Pare","c",26],["Palopo","c",26],["Kolaka","k",27],["Konawe","k",27],["Muna","k",27],["Buton","k",27],["Konawe Selatan","k",27],["Bombana","k",27],["Wakatobi","k",27],["Kolaka Utara","k",27],["Konawe Utara","k",27],["Buton Utara","k",27],["Kolaka Timur","k",27],["Konawe Kepulauan","k",27],["Muna Barat","k",27],["Buton Tengah","k",27],["Buton Selatan","k",27],["Kendari","c",27],["Bau Bau","c",27],["Gorontalo","k",28],["Boalemo","k",28],["Bone Bolango","k",28],["Pahuwato","k",28],["Gorontalo Utara","k",28],["Gorontalo","c",28],["Pasangkayu","k",29],["Mamuju","k",29],["Mamasa","k",29],["Polewali Mandar","k",29],["Majene","k",29],["Mamuju Tengah","k",29],["Maluku Tengah","k",30],["Maluku Tenggara","k",30],["Kepulauan Tanimbar","k",30],["Buru","k",30],["Seram Bagian Timur","k",30],["Seram Bagian Barat","k",30],["Kepulauan Aru","k",30],["Maluku Barat Daya","k",30],["Buru Selatan","k",30],["Ambon","c",30],["Tual","c",30],["Halmahera Barat","k",31],["Halmahera Tengah","k",31],["Halmahera Utara","k",31],["Halmahera Selatan","k",31],["Kepulauan Sula","k",31],["Halmahera Timur","k",31],["Pulau Morotai","k",31],["Pulau Taliabu","k",31],["Ternate","c",31],["Tidore Kepulauan","c",31],["Merauke","k",34],["Jayawijaya","k",36],["Jayapura","k",32],["Nabire","k",35],["Kepulauan Yapen","k",32],["Biak Numfor","k",32],["Puncak Jaya","k",35],["Paniai","k",35],["Mimika","k",35],["Sarmi","k",32],["Keerom","k",32],["Pegunungan Bintang","k",36],["Yahukimo","k",36],["Tolikara","k",36],["Waropen","k",32],["Boven Digoel","k",34],["Mappi","k",34],["Asmat","k",34],["Supiori","k",32],["Mamberamo Raya","k",32],["Mamberamo Tengah","k",36],["Yalimo","k",36],["Lanny Jaya","k",36],["Nduga","k",36],["Puncak","k",35],["Dogiyai","k",35],["Intan Jaya","k",35],["Deiyai","k",35],["Jayapura","c",32],["Sorong","k",37],["Manokwari","k",33],["Fakfak","k",33],["Sorong Selatan","k",37],["Raja Ampat","k",37],["Teluk Bintuni","k",33],["Teluk Wondama","k",33],["Kaimana","k",33],["Tambrauw","k",37],["Maybrat","k",37],["Manokwari Selatan","k",33],["Pegunungan Arfak","k",33],["Sorong","c",37]],"a":[["Nusantara",22],["IKN",22],["Jakarta",10],["DI Yogyakarta",13],["DIY",13],["Yogyakarta",13],["Bangka Belitung",8],["NTB",17],["NTT",18],["Kepri",9],["Aceh",0],["Sumatera Utara",1],["Sumatera Barat",2],["Riau",3],["Jambi",4],["Sumatera Selatan",5],["Bengkulu",6],["Lampung",7],["Kepulauan Bangka Belitung",8],["Kepulauan Riau",9],["DKI Jakarta",10],["Jawa Barat",11],["Jawa Tengah",12],["Daerah Istimewa Yogyakarta",13],["Jawa Timur",14],["Banten",15],["Bali",16],["Nusa Tenggara Barat",17],["Nusa Tenggara Timur",18],["Kalimantan Barat",19],["Kalimantan Tengah",20],["Kalimantan Selatan",21],["Kalimantan Timur",22],["Kalimantan Utara",23],["Sulawesi Utara",24],["Sulawesi Tengah",25],["Sulawesi Selatan",26],["Sulawesi Tenggara",27],["Gorontalo",28],["Sulawesi Barat",29],["Maluku",30],["Maluku Utara",31],["Papua",32],["Papua Barat",33],["Papua Selatan",34],["Papua Tengah",35],["Papua Pegunungan",36],["Papua Barat Daya",37]]};
+  const UNK = "Tidak teridentifikasi", AMB = "Perlu dicek (nama ganda)";
+  const PULAU = {};
+  [["Sumatera", ["Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Jambi", "Sumatera Selatan", "Bengkulu", "Lampung", "Kepulauan Bangka Belitung", "Kepulauan Riau"]],
+   ["Jawa", ["DKI Jakarta", "Jawa Barat", "Jawa Tengah", "Daerah Istimewa Yogyakarta", "Jawa Timur", "Banten"]],
+   ["Bali dan Nusa Tenggara", ["Bali", "Nusa Tenggara Barat", "Nusa Tenggara Timur"]],
+   ["Kalimantan", ["Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara"]],
+   ["Sulawesi", ["Sulawesi Utara", "Sulawesi Tengah", "Sulawesi Selatan", "Sulawesi Tenggara", "Gorontalo", "Sulawesi Barat"]],
+   ["Maluku", ["Maluku", "Maluku Utara"]],
+   ["Papua", ["Papua", "Papua Barat", "Papua Selatan", "Papua Tengah", "Papua Pegunungan", "Papua Barat Daya"]]
+  ].forEach(([w, ps]) => ps.forEach(p => PULAU[p] = w));
+
+  const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let LOOK = null, RX = null;
+  function initWilayah() {
+    LOOK = new Map();
+    const get = (name) => {
+      const k = name.toLowerCase();
+      let e = LOOK.get(k);
+      if (!e) { e = { name, provs: new Set(), kab: false, byType: {} }; LOOK.set(k, e); }
+      return e;
+    };
+    for (const [n, t, p] of WIL.r) {
+      const e = get(n); e.kab = true; e.provs.add(p);
+      (e.byType[t] = e.byType[t] || new Set()).add(p);
+    }
+    for (const [a, p] of WIL.a) get(a).provs.add(p);
+    const names = [...LOOK.keys()].sort((a, b) => b.length - a.length);
+    RX = new RegExp("(?<![a-z0-9])(" + names.map(reEsc).join("|") + ")(?![a-z0-9])", "i");
+  }
+  function findGeo(text) {
+    if (!text) return null;
+    if (!RX) initWilayah();
+    const m = RX.exec(text); if (!m) return null;
+    const k = m[1].toLowerCase(), e = LOOK.get(k);
+    let pi;
+    if (e.provs.size === 1) pi = [...e.provs][0];
+    else {
+      const pre = new RegExp("(kabupaten|kab\\.?|kota)\\s+" + reEsc(k) + "(?![a-z0-9])", "i").exec(text);
+      const t = pre ? (pre[1].toLowerCase() === "kota" ? "c" : "k") : null;
+      const set = t && e.byType[t];
+      if (set && set.size === 1) pi = [...set][0];
+      else return { prov: AMB, kab: e.kab ? e.name : "" };
+    }
+    return { prov: WIL.p[pi], kab: e.kab ? e.name : "" };
+  }
 
   let ALL = [], VIEW = [], ITEMS = [];
   let limit = PAGE, sortKey = null, sortDir = 1;
@@ -226,6 +294,8 @@
     x._prodi = String(x.nama_pendidikan || "").split("|").map(s => s.trim()).filter(Boolean);
     x._jenjang = String(x.group_pendidikan || "").split("|").map(s => s.trim()).filter(Boolean);
     x._str = !!x.is_butuh_str && String(x.is_butuh_str) !== "0";
+    const g = findGeo(parts.slice(1).join(" | ")) || findGeo(parts[0] || "") || { prov: UNK, kab: "" };
+    x._prov = g.prov; x._kab = g.kab; x._wilayah = PULAU[g.prov] || UNK;
     x._hay = [x.nama_jabatan, x.lokasi_formasi, x.nama_pendidikan, x.jobdesc, x.instansi].join(" ").toLowerCase();
     return x;
   }
@@ -275,21 +345,27 @@
     setDatalist("#dlLokasi", uniq(ALL.map(x => x._satker)), cl);
     setDatalist("#dlProdi", uniq(ALL.flatMap(x => x._prodi)));
     setSelect("#fJenjang", uniq(ALL.flatMap(x => x._jenjang)));
+    const isUnk = p => p === UNK || p === AMB;
+    const provs = uniq(ALL.map(x => x._prov));
+    setSelect("#fProv", provs.filter(p => !isUnk(p)).concat(provs.filter(isUnk)));
+    const wils = uniq(ALL.map(x => x._wilayah));
+    setSelect("#fWilayah", wils.filter(p => p !== UNK).concat(wils.filter(p => p === UNK)));
     setSelect("#fPengadaan", uniq(ALL.map(x => x.jenis_pengadaan)));
     setSelect("#fFormasi", uniq(ALL.map(x => x.jenis_formasi)));
   }
 
   ["#fInstansi", "#fLokasi", "#fProdi", "#fQuery", "#fUsia", "#fJumlah", "#fGaji"].forEach(s =>
     $(s).addEventListener("input", () => { limit = PAGE; apply(); }));
-  ["#fJenjang", "#fPengadaan", "#fFormasi", "#fDisab", "#fStr"].forEach(s =>
+  ["#fProv", "#fWilayah", "#fJenjang", "#fPengadaan", "#fFormasi", "#fDisab", "#fStr"].forEach(s =>
     $(s).addEventListener("change", () => { limit = PAGE; apply(); }));
   $("#fMode").addEventListener("change", () => { sortKey = null; limit = PAGE; apply(); });
   $("#btnReset").addEventListener("click", () => {
     ["#fInstansi", "#fLokasi", "#fProdi", "#fQuery", "#fUsia", "#fJumlah", "#fGaji"].forEach(s => $(s).value = "");
-    ["#fJenjang", "#fPengadaan", "#fFormasi", "#fDisab", "#fStr"].forEach(s => $(s).value = "");
+    ["#fProv", "#fWilayah", "#fJenjang", "#fPengadaan", "#fFormasi", "#fDisab", "#fStr"].forEach(s => $(s).value = "");
     limit = PAGE; apply();
   });
   $("#btnMore").addEventListener("click", () => { limit += PAGE; renderTable(); });
+  $("#mProv").addEventListener("change", () => renderSummary());
 
   function showTab(which) {
     $("#tabList").hidden = which !== "list";
@@ -308,6 +384,7 @@
     const words = $("#fQuery").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const jenjang = $("#fJenjang").value, pg = $("#fPengadaan").value, fm = $("#fFormasi").value;
     const dis = $("#fDisab").value, str = $("#fStr").value;
+    const prov = $("#fProv").value, wil = $("#fWilayah").value;
     const usia = $("#fUsia").value === "" ? null : +$("#fUsia").value;
     const minJ = $("#fJumlah").value === "" ? null : +$("#fJumlah").value;
     const minG = $("#fGaji").value === "" ? null : +$("#fGaji").value;
@@ -317,6 +394,8 @@
       if (lok && !String(x.lokasi_formasi || "").toLowerCase().includes(lok)) return false;
       if (prodi && !x._prodi.some(p => p.toLowerCase().includes(prodi))) return false;
       if (jenjang && !x._jenjang.includes(jenjang)) return false;
+      if (prov && x._prov !== prov) return false;
+      if (wil && x._wilayah !== wil) return false;
       if (pg && x.jenis_pengadaan !== pg) return false;
       if (fm && x.jenis_formasi !== fm) return false;
       if (dis && String(x.is_disabilitas) !== dis) return false;
@@ -412,7 +491,7 @@
           <td>${esc(x.instansi)}</td>
           <td><b>${esc(x.nama_jabatan)}</b><div class="small">${esc(x.jabatan_kode)} · ${esc(x.jenis_pengadaan)}</div></td>
           <td>${esc(x.jenis_formasi)}${tagDis}${tagStr}</td>
-          <td>${esc(x._satker)}<div class="small">${esc(x._unit)}</div></td>
+          <td>${esc(x._satker)}<div class="small">${esc(x._prov)}${x._unit ? " · " + esc(x._unit) : ""}</div></td>
           <td class="num">${esc(x.jumlah)}</td>
           <td class="num">${usia}</td>
           <td class="num">${gaji}</td></tr>
@@ -446,7 +525,7 @@
   function detailGroup(g) {
     const first = g.rows[0];
     const locs = g.rows.slice().sort((a, b) => a._satker.localeCompare(b._satker, "id"))
-      .map(r => `<span class="tag">${esc(r._satker)} (${esc(r.jumlah)})</span>`).join("");
+      .map(r => `<span class="tag">${esc(r._satker)} · ${esc(r._prov)} (${esc(r.jumlah)})</span>`).join("");
     return `<div class="detail">
       <h4>Lokasi penempatan (${nf(g.nLokasi)})</h4><div>${locs}</div>
       <h4>Pendidikan (${esc(first.group_pendidikan || "-")})</h4><div>${prodiTags(first)}</div>
@@ -485,12 +564,27 @@
       [nf(new Set(VIEW.map(x => x.instansi)).size), "instansi"],
       [nf(new Set(VIEW.map(x => x.instansi + "|" + x.jabatan_kode + "|" + x.nama_jabatan)).size), "jabatan unik"],
       [nf(new Set(VIEW.map(x => x.instansi + "|" + x._satker)).size), "lokasi / satker"],
+      [nf(new Set(VIEW.map(x => x._prov).filter(p => p !== UNK && p !== AMB)).size), "provinsi"],
+      [VIEW.length ? Math.round(VIEW.filter(x => x._prov !== UNK && x._prov !== AMB).length / VIEW.length * 100) + "%" : "-", "baris dengan provinsi dikenali"],
     ];
     $("#kpis").innerHTML = kpi.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
     bars("#cInstansi", sumBy(VIEW, x => x.instansi, jml).slice(0, 10), "instansi");
     bars("#cJabatan", sumBy(VIEW, x => x.nama_jabatan, jml).slice(0, 10));
     bars("#cLokasi", sumBy(VIEW, x => x._satker, jml).slice(0, 10), "lokasi");
+
+    const isUnk = p => p === UNK || p === AMB;
+    const metric = $("#mProv").value;
+    let pe;
+    if (metric === "instansi") {
+      const m = new Map();
+      for (const x of VIEW) { if (!m.has(x._prov)) m.set(x._prov, new Set()); m.get(x._prov).add(x.instansi); }
+      pe = [...m].map(([k, st]) => [k, st.size]).sort((a, b) => b[1] - a[1]);
+    } else pe = sumBy(VIEW, x => x._prov, metric === "baris" ? () => 1 : jml);
+    bars("#cProv", pe.filter(e => !isUnk(e[0])).concat(pe.filter(e => isUnk(e[0]))), "prov");
+    bars("#cWilayah", sumBy(VIEW, x => x._wilayah, jml), "wilayah");
+    bars("#cKab", sumBy(VIEW.filter(x => x._kab), x => x._kab, jml).slice(0, 10), "lokasi");
+    bars("#cUnk", sumBy(VIEW.filter(x => isUnk(x._prov)), x => x._satker || x.instansi, jml).slice(0, 10), "lokasi");
     bars("#cProdi", sumBy(VIEW, x => x._prodi, jml).slice(0, 10), "prodi");
     bars("#cFormasi", sumBy(VIEW, x => x.jenis_formasi, jml));
     bars("#cJenjang", sumBy(VIEW, x => x._jenjang, jml));
@@ -506,16 +600,17 @@
 
   $("#tabSum").addEventListener("click", e => {
     const el = e.target.closest(".bl.link"); if (!el) return;
-    const map = { instansi: "#fInstansi", lokasi: "#fLokasi", prodi: "#fProdi" };
+    const map = { instansi: "#fInstansi", lokasi: "#fLokasi", prodi: "#fProdi", prov: "#fProv", wilayah: "#fWilayah" };
     $(map[el.dataset.f]).value = el.dataset.v;
     limit = PAGE; apply();
   });
 
   // ---------- CSV ----------
   $("#btnCsv").addEventListener("click", () => {
-    const cols = ["instansi", "jenis_pengadaan", "jenis_formasi", "jabatan_kode", "nama_jabatan", "_satker", "_unit", "lokasi_formasi",
+    const cols = ["instansi", "jenis_pengadaan", "jenis_formasi", "jabatan_kode", "nama_jabatan", "_satker", "_unit", "_prov", "_kab", "_wilayah", "lokasi_formasi",
       "group_pendidikan", "nama_pendidikan", "is_disabilitas", "is_butuh_str", "jumlah", "usia_min", "usia_max", "penghasilan_min", "penghasilan_max", "jobdesc"];
-    const head = cols.map(c => c.replace(/^_/, ""));
+    const NAMES = { _satker: "satker", _unit: "unit", _prov: "provinsi", _kab: "kabupaten_kota", _wilayah: "wilayah" };
+    const head = cols.map(c => NAMES[c] || c);
     const cell = v => {
       let s = String(v ?? "");
       if (/^[=+\-@]/.test(s)) s = "'" + s;
