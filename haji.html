@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daftar Tunggu Haji per Provinsi</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#667085; --line:#e3e7ee; --accent:#1d5fd1; --chip:#eef1f6; --bar:#5b8def; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12161c; --card:#1a2029; --text:#e6e9ef; --muted:#98a2b3; --line:#2b3441; --accent:#6ea0ff; --chip:#242d3a; --bar:#4f7fe0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  #drop { cursor:pointer; border-style:dashed; }
+  #drop.over { border-color:var(--accent); }
+  #status { color:var(--muted); margin-top:4px; }
+  #status.err, #status2.err { color:#d33; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .kpi .v { font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .kpi .l { font-size:12px; color:var(--muted); }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  input, select, button { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:7px; padding:6px 10px; }
+  input[type=text] { min-width:220px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .tablewrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; min-width:760px; }
+  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; }
+  th { font-size:12px; color:var(--muted); cursor:pointer; white-space:nowrap; user-select:none; }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tfoot td { font-weight:600; border-bottom:0; }
+  .br { display:grid; grid-template-columns:minmax(110px,32%) 1fr 70px; gap:8px; align-items:center; padding:2px 0; }
+  .bl { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  .bt { background:var(--chip); border-radius:4px; height:12px; overflow:hidden; }
+  .bf { background:var(--bar); height:100%; }
+  .bv { text-align:right; font-variant-numeric:tabular-nums; font-size:13px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:14px; }
+  .grid2 .card { margin:0; }
+  .scroll { max-height:380px; overflow:auto; padding-right:4px; }
+  .note { font-size:12px; color:var(--muted); margin-top:8px; }
+  #foot { margin-top:24px; padding-top:12px; border-top:1px solid var(--line); font-size:12px; }
+  #foot button { padding:3px 9px; font-size:12px; }
+  #status2 { margin-left:8px; color:var(--muted); }
+  .topnav { display:flex; gap:14px; margin:0 0 14px; font-size:13px; }
+  .topnav a { color:var(--muted); text-decoration:none; padding:2px 0; }
+  .topnav a:hover { color:var(--accent); }
+  .topnav a.on { color:var(--text); font-weight:600; border-bottom:2px solid var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="topnav"><a href="index.html">Beranda</a><a href="formasi.html">Formasi CASN</a><a href="haji.html" class="on">Daftar tunggu haji</a></nav>
+  <h1>Daftar Tunggu Haji per Provinsi</h1>
+  <p class="sub">Data diambil langsung dari API daftar tunggu haji, lalu bisa diurutkan, dicari, dan dibandingkan antar provinsi. Bila pengambilan langsung diblokir browser, muat file JSON secara manual.</p>
+
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <div class="card" id="drop">
+    <div id="dropTitle"><b>Mengambil data dari API...</b></div>
+    <div class="note">Cadangan: klik kotak ini untuk memilih file JSON hasil unduhan, atau seret ke sini.</div>
+    <div id="status">Belum ada data.</div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card">
+      <div class="bar">
+        <input type="text" id="q" placeholder="Cari provinsi, mis. Aceh" autocomplete="off">
+        <select id="metric">
+          <option value="jumlah_pendaftar">Grafik: jumlah pendaftar</option>
+          <option value="kuota">Grafik: kuota</option>
+          <option value="rasio">Grafik: pendaftar per kuota</option>
+          <option value="lunas_tunda">Grafik: lunas tunda</option>
+        </select>
+        <button id="btnCsv" class="primary">Unduh CSV</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr id="head"></tr></thead>
+          <tbody id="body"></tbody>
+          <tfoot id="foot2"></tfoot>
+        </table>
+      </div>
+      <div class="note">Klik judul kolom untuk mengurutkan. "Pendaftar per kuota" = jumlah pendaftar dibagi kuota, angka kasar pembanding antar provinsi (bukan perkiraan resmi masa tunggu).</div>
+    </div>
+
+    <div class="grid2">
+      <div class="card"><h2 id="cTitle">Jumlah pendaftar</h2><div id="chart" class="scroll"></div></div>
+      <div class="card"><h2>Masa tunggu</h2><div id="mt"></div>
+        <div class="note">Nilai masa tunggu (tahun) langsung dari API. Bila semua provinsi sama, hanya satu baris yang tampil.</div></div>
+    </div>
+    <div class="note">Bukan situs resmi. Verifikasi selalu ke sumber resmi Kementerian Haji dan Umrah.</div>
+  </div>
+
+  <div id="foot" hidden>
+    <button id="btnRefresh" type="button">Muat ulang dari API</button>
+    <button id="btnReload" type="button">Muat dari file</button>
+    <span id="status2"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const nf = n => Number(n).toLocaleString("id-ID");
+  const COLS = [
+    ["wilayah", "Provinsi", false],
+    ["kuota", "Kuota", true],
+    ["jumlah_pendaftar", "Pendaftar", true],
+    ["rasio", "Pendaftar per kuota", true],
+    ["masa_tunggu", "Masa tunggu (tahun)", true],
+    ["lunas_tunda", "Lunas tunda", true],
+    ["porsi_terakhir", "Porsi terakhir", false]
+  ];
+  const METRIC_TITLE = { jumlah_pendaftar:"Jumlah pendaftar", kuota:"Kuota", rasio:"Pendaftar per kuota", lunas_tunda:"Lunas tunda" };
+  let ROWS = [], sortKey = "jumlah_pendaftar", sortDir = -1;
+
+  const drop = $("#drop"), fileInput = $("#file");
+  drop.addEventListener("click", () => fileInput.click());
+  $("#btnReload").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => load(fileInput.files[0]));
+  ["dragenter","dragover"].forEach(e => document.body.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(e => document.body.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+  document.body.addEventListener("drop", ev => load(ev.dataTransfer.files[0]));
+
+  function setStatus(t, err) {
+    for (const id of ["#status", "#status2"]) { $(id).textContent = t; $(id).className = err ? "err" : ""; }
+  }
+
+  const API = "https://haji.go.id/api/hajj/waiting-list";
+  async function fromApi() {
+    setStatus("Mengambil data dari API...");
+    try {
+      const res = await fetch(API, { headers: { "Accept": "application/json" }, cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      parse(await res.text(), "API langsung, " + new Date().toLocaleString("id-ID"));
+    } catch (e) {
+      drop.hidden = false;
+      $("#dropTitle").innerHTML = "<b>Tidak bisa mengambil langsung dari API.</b>";
+      setStatus("Kemungkinan diblokir kebijakan CORS browser (" + e.message + "). Buka URL API di tab baru, simpan JSON-nya, lalu muat di sini.", true);
+    }
+  }
+  $("#btnRefresh").addEventListener("click", fromApi);
+  async function load(file) { if (file) parse(await file.text(), file.name); }
+  function parse(text, label) {
+    try {
+      const j = JSON.parse(text);
+      const arr = j && j.data && Array.isArray(j.data.Data) ? j.data.Data : Array.isArray(j.Data) ? j.Data : null;
+      if (!arr || !arr.length) throw new Error("Struktur tidak dikenali: field data.Data tidak ditemukan.");
+      ROWS = arr.map(x => {
+        const kuota = Number(x.kuota) || 0, jp = Number(x.jumlah_pendaftar) || 0;
+        return { wilayah: String(x.wilayah || "").trim(), kuota, jumlah_pendaftar: jp,
+          rasio: kuota ? jp / kuota : 0, masa_tunggu: Number(x.masa_tunggu) || 0,
+          lunas_tunda: Number(x.lunas_tunda) || 0, porsi_terakhir: String(x.porsi_terakhir ?? "") };
+      });
+      $("#app").hidden = false; $("#foot").hidden = false; drop.hidden = true;
+      setStatus(label + ": " + ROWS.length + " provinsi dimuat.");
+      render();
+    } catch (e) {
+      setStatus("Gagal membaca file: " + e.message, true);
+    }
+  }
+
+  const filtered = () => {
+    const q = $("#q").value.trim().toLowerCase();
+    return ROWS.filter(r => !q || r.wilayah.toLowerCase().includes(q));
+  };
+
+  function render() {
+    const all = ROWS, rows = filtered();
+    const sum = k => all.reduce((a, r) => a + r[k], 0);
+    const top = all.slice().sort((a, b) => b.rasio - a.rasio)[0];
+    $("#kpis").innerHTML = [
+      [nf(all.length), "Provinsi / wilayah"],
+      [nf(sum("jumlah_pendaftar")), "Total pendaftar"],
+      [nf(sum("kuota")), "Total kuota"],
+      [(sum("jumlah_pendaftar") / (sum("kuota") || 1)).toFixed(1).replace(".", ","), "Pendaftar per kuota (nasional)"],
+      [nf(sum("lunas_tunda")), "Total lunas tunda"],
+      [top ? esc(top.wilayah) : "-", "Rasio pendaftar/kuota tertinggi"]
+    ].map(([v, l]) => '<div class="kpi"><div class="v">' + v + '</div><div class="l">' + l + "</div></div>").join("");
+
+    rows.sort((a, b) => {
+      const x = a[sortKey], y = b[sortKey];
+      return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "id")) * sortDir;
+    });
+    $("#head").innerHTML = COLS.map(([k, l, n]) =>
+      '<th data-k="' + k + '" class="' + (n ? "num" : "") + '">' + l + (sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : "") + "</th>").join("");
+    $("#body").innerHTML = rows.length ? rows.map(r => "<tr>" + COLS.map(([k,, n]) => {
+      const v = k === "rasio" ? r.rasio.toFixed(1).replace(".", ",") : n ? nf(r[k]) : esc(r[k]);
+      return '<td class="' + (n ? "num" : "") + '">' + v + "</td>";
+    }).join("") + "</tr>").join("") : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">Tidak ada hasil.</td></tr>';
+    const s = k => rows.reduce((a, r) => a + r[k], 0);
+    $("#foot2").innerHTML = rows.length ? "<tr><td>Total (" + rows.length + ")</td><td class='num'>" + nf(s("kuota")) +
+      "</td><td class='num'>" + nf(s("jumlah_pendaftar")) + "</td><td class='num'>" + (s("jumlah_pendaftar") / (s("kuota") || 1)).toFixed(1).replace(".", ",") +
+      "</td><td></td><td class='num'>" + nf(s("lunas_tunda")) + "</td><td></td></tr>" : "";
+
+    const m = $("#metric").value;
+    $("#cTitle").textContent = METRIC_TITLE[m];
+    const sorted = rows.slice().sort((a, b) => b[m] - a[m]);
+    const max = Math.max(1, ...sorted.map(r => r[m]));
+    $("#chart").innerHTML = sorted.map(r => {
+      const val = m === "rasio" ? r[m].toFixed(1).replace(".", ",") : nf(r[m]);
+      return '<div class="br"><div class="bl" title="' + esc(r.wilayah) + '">' + esc(r.wilayah) +
+        '</div><div class="bt"><div class="bf" style="width:' + (r[m] / max * 100).toFixed(1) + '%"></div></div><div class="bv">' + val + "</div></div>";
+    }).join("");
+
+    const mt = {};
+    all.forEach(r => mt[r.masa_tunggu] = (mt[r.masa_tunggu] || 0) + 1);
+    $("#mt").innerHTML = Object.keys(mt).sort((a, b) => b - a).map(k =>
+      '<div class="br"><div class="bl">' + k + ' tahun</div><div class="bt"><div class="bf" style="width:' + (mt[k] / all.length * 100) + '%"></div></div><div class="bv">' + mt[k] + " prov.</div></div>").join("");
+  }
+
+  $("#head").addEventListener("click", e => {
+    const th = e.target.closest("th"); if (!th) return;
+    const k = th.dataset.k;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === "wilayah" ? 1 : -1; }
+    render();
+  });
+  $("#q").addEventListener("input", render);
+  fromApi();
+  $("#metric").addEventListener("change", render);
+
+  $("#btnCsv").addEventListener("click", () => {
+    const cell = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const rows = filtered();
+    const head = COLS.map(c => c[1]);
+    const lines = [head.map(cell).join(",")].concat(rows.map(r => COLS.map(([k]) => cell(k === "rasio" ? r.rasio.toFixed(2) : r[k])).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = "daftar-tunggu-haji.csv"; a.click(); URL.revokeObjectURL(a.href);
+  });
+})();
+</script>
+</body>
+</html>
