@@ -138,11 +138,11 @@
           <select id="fFormasi"></select>
         </div>
         <div>
-          <label for="fDisab">Disabilitas</label>
+          <label for="fDisab">Flag disabilitas (API)</label>
           <select id="fDisab">
             <option value="">Semua</option>
-            <option value="0">Non-disabilitas</option>
-            <option value="1">Disabilitas</option>
+            <option value="0">Tidak ditandai</option>
+            <option value="1">Ditandai (is_disabilitas = 1)</option>
           </select>
         </div>
         <div>
@@ -429,7 +429,7 @@
       if (wil && x._wilayah !== wil) return false;
       if (pg && x.jenis_pengadaan !== pg) return false;
       if (fm && x.jenis_formasi !== fm) return false;
-      if (dis && String(x.is_disabilitas) !== dis) return false;
+      if (dis && (String(x.is_disabilitas) === "1" ? "1" : "0") !== dis) return false;
       if (str === "yes" && !x._str) return false;
       if (str === "no" && x._str) return false;
       if (usia != null && ((x.usia_min != null && usia < x.usia_min) || (x.usia_max != null && usia > x.usia_max))) return false;
@@ -505,7 +505,7 @@
     body.innerHTML = slice.map((x, i) => {
       const usia = `${esc(x.usia_min)}–${esc(x.usia_max)}`;
       const gaji = `${rupiah(x.penghasilan_min)}<div class="small">s/d ${rupiah(x.penghasilan_max)}</div>`;
-      const tagDis = !grouped && String(x.is_disabilitas) === "1" ? ' <span class="tag">Disabilitas</span>' : "";
+      const tagDis = !grouped && x.jenis_formasi === "PENYANDANG DISABILITAS" ? ' <span class="tag">Disabilitas</span>' : "";
       const tagStr = !grouped && x._str ? ' <span class="tag">STR</span>' : "";
       if (grouped) {
         return `<tr class="row" data-i="${i}">
